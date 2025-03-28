@@ -1,237 +1,220 @@
 ---
 
-# Database Models Documentation
+# 📚 Complete Database Models Documentation
 
-## Overview
-The system uses Microsoft SQL Server with Entity Framework Core for data persistence. Below is the complete data model documentation:
+## Core Entities
 
-## Core Models
-
-### Account
+### 1. `Account`
 ```csharp
-public class Account : BaseModel
-{
+public class Account : BaseModel {
     public string AccountId { get; set; }
     public string MemberId { get; set; }
-    public string EmployerId { get; set; }
-    public string PensionAccountNumber { get; set; }
-    public AccountType AccountType { get; set; }
-    public decimal TotalContributions { get; set; }
+    public string EmployerId { get; set; } = "N/A";
+    public AccountType AccountType { get; set; } // 1=Individual, 2=Employer-sponsored
     public decimal CurrentBalance { get; set; }
     public bool IsRestricted { get; set; }
-    public bool IsClosed { get; set; }
-    
-    // Navigation Properties
-    public virtual Member Member { get; set; }
-    public virtual Employer Employer { get; set; }
+    // Navigation
+    public Member Member { get; set; }
+    public Employer Employer { get; set; }
 }
 ```
-**Purpose**: Tracks pension accounts for members  
-**Relationships**: 
-- One-to-one with `Member`
-- One-to-one with `Employer` (optional)
+**Relationships**:  
+- 1 Member → Many Accounts  
+- 1 Employer → Many Accounts  
 
-### Member
+---
+
+### 2. `Member`
 ```csharp
-public class Member : IdentityUser<string>, IBaseModel
-{
-    public string FirstName { get; set; }
-    public string LastName { get; set; }
-    public string ProfilePicture { get; set; }
-    public DateTime DateOfBirth { get; set; }
+public class Member : IdentityUser<string> {
     public string NationalIdentificationNumber { get; set; }
-    public string BankAccountNumber { get; set; }
-    public string BankName { get; set; }
-    public string RefreshToken { get; set; }
-    public DateTime RefreshTokenEndDate { get; set; }
-    public string? EmployerId { get; set; }
+    public DateTime DateOfBirth { get; set; }
     public bool IsEligibleForBenefits { get; set; }
-    public MembershipType MembershipType { get; set; }
-    
-    // Navigation Properties
+    public string? EmployerId { get; set; }
+    // Navigation
     public Employer Employer { get; set; }
     public ICollection<Account> Accounts { get; set; }
 }
 ```
-**Purpose**: Stores member information and authentication details  
-**Special Features**:
-- Inherits from ASP.NET Core Identity
-- Supports JWT refresh tokens
-
-### Contribution
-```csharp
-public class Contribution : BaseModel
-{
-    public string ContributionId { get; set; }
-    public string MemberId { get; set; }
-    public decimal Amount { get; set; }
-    public string PensionAccountNumber { get; set; }
-    public ContributionType ContributionType { get; set; }
-    public bool IsValidated { get; set; }
-    
-    // Navigation Properties
-    public Member Member { get; set; }
-}
-```
-**Purpose**: Records all pension contributions  
-**Business Rules**:
-- Must be validated before affecting account balance
-- Supports both monthly and voluntary types
-
-## Transaction Models
-
-### Transaction
-```csharp
-public class Transaction : BaseModel
-{
-    public string TransactionId { get; set; }
-    public string DebitAccountId { get; set; }
-    public string CreditAccountId { get; set; }
-    public string MemberId { get; set; }
-    public decimal Amount { get; set; }
-    public TransactionType TransactionType { get; set; }
-    public TransactionStatus TransactionStatus { get; set; }
-    public bool IsReversed { get; set; }
-}
-```
-**Purpose**: Tracks all financial transactions  
-**Types**:
-- Contributions
-- Withdrawals
-- Transfers
-- Reversals
-
-## Supporting Models
-
-### EligibilityRule
-```csharp
-public class EligibilityRule : BaseModel
-{
-    public string RuleName { get; set; }
-    public string Description { get; set; }
-    public BenefitType BenefitType { get; set; }
-    public decimal? ThresholdValue { get; set; }
-    public bool IsBooleanRule { get; set; }
-    public int EvaluationOrder { get; set; }
-    public string ErrorCode { get; set; }
-    public string ValidationFunction { get; set; }
-}
-```
-**Purpose**: Configurable rules for benefit eligibility  
-**Usage**:
-- Minimum contribution periods
-- Age requirements
-- Account standing rules
-
-### AuditLog
-```csharp
-public class AuditLog : BaseModel
-{
-    public string Action { get; set; }
-    public string? MemberId { get; set; }
-    public string? Details { get; set; }
-}
-```
-**Purpose**: Tracks all system activities for compliance
+**Special Features**:  
+- JWT authentication via ASP.NET Identity  
+- Refresh token support  
 
 ---
 
-# API Controllers Documentation
-
-## Account Management
-
-### `POST /api/accounts`
-**Purpose**: Create new pension account  
-**Request Body**:
-```json
-{
-  "memberId": "string",
-  "accountType": 1,
-  "employerId": "string|null"
+### 3. `Employer`
+```csharp
+public class Employer : BaseModel {
+    public string RegistrationNumber { get; set; }
+    public decimal PensionContributionRate { get; set; } // e.g., 7.5%
+    public bool IsActive { get; set; }
+    // Navigation
+    public ICollection<Member> Employees { get; set; }
 }
 ```
-**Response Codes**:
-- `200`: Account created
-- `422`: Validation failed
-- `500`: Server error
 
-### `GET /api/accounts/{accountId}`
-**Purpose**: Retrieve account details  
-**Response**:
-```json
+---
+
+### 4. `Contribution`
+```csharp
+public class Contribution : BaseModel {
+    public string MemberId { get; set; }
+    public decimal Amount { get; set; }
+    public ContributionType ContributionType { get; set; } // Monthly/Voluntary
+    public bool IsValidated { get; set; }
+    // Navigation
+    public Member Member { get; set; }
+    public Transaction Transaction { get; set; }
+}
+```
+
+---
+
+### 5. `Transaction`
+```csharp
+public class Transaction : BaseModel {
+    public string DebitAccountId { get; set; }
+    public string CreditAccountId { get; set; }
+    public decimal Amount { get; set; }
+    public TransactionStatus Status { get; set; } // Pending/Completed/Failed
+    public bool IsReversed { get; set; }
+}
+```
+
+---
+
+## Supporting Models
+
+### 6. `BenefitEligibility`
+```csharp
+public class BenefitEligibility : BaseModel {
+    public string MemberId { get; set; }
+    public bool IsEligible { get; set; }
+    public string EligibilityReason { get; set; }
+    // Navigation
+    public Member Member { get; set; }
+    public EligibilityRule Rule { get; set; }
+}
+```
+
+### 7. `EligibilityRule`
+```csharp
+public class EligibilityRule : BaseModel {
+    public BenefitType BenefitType { get; set; }
+    public decimal? ThresholdValue { get; set; } // e.g., Minimum 60 months
+    public string ValidationFunction { get; set; } // Custom rule logic
+}
+```
+
+### 8. `AuditLog` & `ErrorLog`
+```csharp
+public class AuditLog : BaseModel {
+    public string Action { get; set; } // "Created Account"
+    public string MemberId { get; set; }
+}
+
+public class ErrorLog : BaseModel {
+    public string StackTrace { get; set; }
+    public bool IsResolved { get; set; }
+}
+```
+
+### 9. `Notification`
+```csharp
+public class Notification : BaseModel {
+    public string MemberId { get; set; }
+    public NotificationType Type { get; set; } // Email/SMS
+    public bool IsSuccess { get; set; }
+}
+```
+
+---
+
+# 🚀 Complete API Endpoints Documentation
+
+## Account Controller
+
+| Endpoint | Method | Description | Parameters |
+|----------|--------|-------------|------------|
+| `/api/accounts` | POST | Create new account | `NewAccountRequest` |
+| `/api/accounts/{id}` | GET | Get account by ID | `accountId` |
+| `/api/accounts/member/{memberId}` | GET | Get all accounts for member | `memberId` |
+
+**Sample Request**:
+```http
+POST /api/accounts
+Content-Type: application/json
+
 {
-  "accountId": "string",
-  "currentBalance": 0,
+  "memberId": "mem_123",
   "accountType": 1
 }
 ```
 
-## Contribution Processing
+---
 
-### `POST /api/contributions`
-**Purpose**: Record new contribution  
-**Request Body**:
-```json
-{
-  "memberId": "string",
-  "amount": 1000,
-  "contributionType": 1
-}
-```
+## Contribution Controller
 
-### `GET /api/contributions/statements`
-**Purpose**: Generate PDF statements  
-**Query Params**:
-- `memberId`: Required
-- `startDate`: Optional
-- `endDate`: Optional
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/contributions` | POST | Record new contribution |
+| `/api/contributions/withdraw` | POST | Process withdrawal |
+| `/api/contributions/eligibility/{memberId}` | GET | Check benefit eligibility |
 
-## Member Services
-
-### `POST /api/members/register`
-**Purpose**: Register new member  
-**Multipart Form Data**:
-- Personal details
-- Identification documents
-- Profile image
-
-### `GET /api/members/by-type`
-**Purpose**: Filter members by type  
-**Query Params**:
-- `memberType`: 1 (Employer), 2 (Employee), 3 (Individual)
-- `pageIndex`: Pagination index
-- `pageSize`: Records per page
-
-## Employer Services
-
-### `PUT /api/employers/{employerId}`
-**Purpose**: Update employer details  
-**Multipart Form Data**:
-- Company information
-- Registration documents
-- Logo image
-
-### `GET /api/employers/by-status`
-**Purpose**: Filter employers by active status  
-**Query Params**:
-- `isActive`: true/false
-- Pagination parameters
-
-## Common Response Structure
-All responses follow this format:
-```json
-{
-  "success": true,
-  "responseCode": "00",
-  "message": "Operation successful",
-  "data": {}
-}
-```
-
-## Error Handling
-Standard error responses include:
-- `responseCode`: Application-specific code
-- `message`: Human-readable explanation
-- `errors`: Array of validation errors (when applicable)
+**Withdrawal Rules**:
+1. Member must have `IsEligibleForBenefits=true`
+2. Minimum withdrawal = ₦10,000
+3. Account balance must cover withdrawal + fees
 
 ---
+
+## Member Controller
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/members/register` | POST | Register new member |
+| `/api/members/by-type` | GET | Filter by type (1=Employer, 2=Employee, 3=Individual) |
+| `/api/members/{id}` | DELETE | Soft delete member |
+
+**Registration Flow**:
+```mermaid
+sequenceDiagram
+    User->>API: Submit registration form
+    API->>Database: Validate uniqueness
+    API->>Storage: Upload documents
+    API->>EmailService: Send verification
+```
+
+---
+
+## Employer Controller
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/employers` | POST | Register employer |
+| `/api/employers/by-status` | GET | Filter by active/inactive |
+| `/api/employers/{id}/employees` | GET | Get all employees |
+
+**Data Validation**:
+- Company name: Min 2 chars
+- Registration number: Valid CAC format
+- Pension rate: Between 5-15%
+
+---
+
+# 🔐 Security Headers
+All APIs require:
+```http
+Authorization: Bearer <JWT>
+X-Request-ID: <CorrelationID>
+```
+
+# 📊 Database Schema Diagram
+```mermaid
+erDiagram
+    MEMBER ||--o{ ACCOUNT : has
+    EMPLOYER ||--o{ MEMBER : employs
+    CONTRIBUTION }|--|| MEMBER : for
+    TRANSACTION }|--|| ACCOUNT : debits
+    BENEFIT_ELIGIBILITY }|--|| ELIGIBILITY_RULE : uses
+```
